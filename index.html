@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F4D3F">
+  <title>Aptieka map – pharmacies and medicines in Latvia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <form class="search" role="search" onsubmit="return false">
+      <label for="q" class="visually-hidden">Search a medicine, town or street</label>
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search"
+             placeholder="Search a medicine, town or street"
+             role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false">
+      <button type="button" id="clear" class="clear" aria-label="Clear search" hidden>✕</button>
+      <ul id="results" class="results" role="listbox" aria-label="Medicines" hidden></ul>
+    </form>
+    <p id="summary" class="summary" aria-live="polite">Loading the map…</p>
+    <div class="quick" role="group" aria-label="Show pharmacies">
+      <button type="button" id="q-open" aria-pressed="true">Open now</button>
+      <button type="button" id="q-24" aria-pressed="false" aria-label="Open 24 hours">24 hours</button>
+      <button type="button" id="q-fav" aria-pressed="false">★ Favourites</button>
+      <button type="button" id="q-list" class="quick-list">List</button>
+    </div>
+    <button type="button" id="pickloc" class="pickloc" hidden>Set my location on the map</button>
+    <button type="button" id="nearest" class="nearest" aria-live="polite" hidden></button>
+  </header>
+
+  <!-- Medicine filters: a tab on the left edge opens the panel -->
+  <button type="button" id="filters-tab" class="filters-tab" aria-controls="filters" aria-expanded="false">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <span>Filters</span>
+    <b id="filters-count" class="filters-count" hidden></b>
+  </button>
+  <aside id="filters" class="filters" aria-labelledby="filters-title" hidden>
+    <div class="sheet-head">
+      <div><h2 id="filters-title">Medicine filters</h2></div>
+      <button type="button" id="filters-close" class="close" aria-label="Close filters">✕</button>
+    </div>
+    <fieldset class="fgroup">
+      <legend>Form</legend>
+      <p class="hint">Pick the kinds you like. None picked shows all.</p>
+      <div id="f-forms" class="chips"></div>
+    </fieldset>
+    <fieldset class="fgroup">
+      <legend>Prescription</legend>
+      <div class="seg" id="f-rx">
+        <label><input type="radio" name="rx" value="all" checked><span>All</span></label>
+        <label><input type="radio" name="rx" value="otc"><span>No prescription</span></label>
+        <label><input type="radio" name="rx" value="rx"><span>Prescription</span></label>
+      </div>
+    </fieldset>
+    <fieldset class="fgroup">
+      <legend>Availability and price</legend>
+      <label class="check"><input type="checkbox" id="f-avail"> Only medicines pharmacies report having</label>
+      <label class="check"><input type="checkbox" id="f-price"> Only medicines with a maximum price</label>
+    </fieldset>
+    <fieldset class="fgroup">
+      <legend>Sort results</legend>
+      <div class="seg" id="f-sort">
+        <label><input type="radio" name="sort" value="best" checked><span>Best match</span></label>
+        <label><input type="radio" name="sort" value="price"><span>Lowest price</span></label>
+      </div>
+    </fieldset>
+    <p id="f-total" class="ftotal" aria-live="polite"></p>
+    <div class="factions">
+      <button type="button" id="f-reset" class="btn btn-ghost">Reset</button>
+      <button type="button" id="f-show" class="btn">Show medicines</button>
+    </div>
+  </aside>
+
+  <main id="map" aria-label="Map of pharmacies"></main>
+
+  <button type="button" id="locate" class="locate" aria-label="Show my location">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+
+  <!-- Radius around you (shown once your location is known) -->
+  <div id="radius" class="radius" role="group" aria-label="Show pharmacies within" hidden>
+    <span class="radius-label">Within</span>
+    <button type="button" data-km="0" aria-pressed="true">All</button>
+    <button type="button" data-km="1" aria-pressed="false">1 km</button>
+    <button type="button" data-km="3" aria-pressed="false">3 km</button>
+    <button type="button" data-km="5" aria-pressed="false">5 km</button>
+    <button type="button" data-km="10" aria-pressed="false">10 km</button>
+  </div>
+
+  <!-- Pharmacies near you, nearest first -->
+  <section id="list" class="sheet" aria-labelledby="list-title" hidden>
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div><h2 id="list-title"></h2></div>
+      <button type="button" id="list-close" class="close" aria-label="Close list">✕</button>
+    </div>
+    <ul id="list-items" class="plist"></ul>
+  </section>
+
+  <!-- Pharmacy details -->
+  <section id="sheet" class="sheet" aria-labelledby="sheet-title" hidden>
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheet-title"></h2>
+        <p id="sheet-meta" class="meta"></p>
+        <p id="sheet-owner" class="owner"></p>
+        <p id="sheet-distance" class="distance" hidden></p>
+      </div>
+      <button type="button" id="fav" class="fav" aria-pressed="false" aria-label="Add to favourites">☆</button>
+      <button type="button" id="close" class="close" aria-label="Close pharmacy details">✕</button>
+    </div>
+    <div id="sheet-avail" class="avail-box" hidden>
+      <p id="sheet-avail-title" class="avail-title"></p>
+      <p id="sheet-avail-nat" class="avail-line"></p>
+      <p id="sheet-avail-here" class="avail-here"></p>
+      <a id="sheet-avail-zva" class="avail-zva" target="_blank" rel="noopener" hidden>See which pharmacies have it (State Agency of Medicines) ↗</a>
+    </div>
+    <a id="sheet-search" class="btn btn-search" target="_blank" rel="noopener" hidden></a>
+    <a id="sheet-finder" class="btn btn-finder" target="_blank" rel="noopener" hidden></a>
+    <p id="sheet-finder-note" class="note small" hidden></p>
+    <p id="sheet-nosearch" class="note" hidden></p>
+    <div class="actions">
+      <a id="call" class="btn">Call</a>
+      <a id="route" class="btn btn-ghost" target="_blank" rel="noopener">Directions</a>
+    </div>
+    <div id="sheet-hours" hidden>
+      <div class="hours-head">
+        <h3 class="list-title">Opening hours</h3>
+        <span id="sheet-open" class="open-now"></span>
+      </div>
+      <ul id="sheet-hours-list" class="hours"></ul>
+      <p class="note small">Hours from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL)<span id="sheet-hours-date"></span>. They may be out of date, and public holidays may differ.
+        <a id="sheet-osm" target="_blank" rel="noopener">Fix them on OpenStreetMap</a></p>
+    </div>
+    <p id="sheet-nohours" class="note" hidden>We don't have opening hours for this pharmacy. Call ahead to check, and ask whether they have your medicine.</p>
+  </section>
+
+  <!-- Medicine details -->
+  <section id="med" class="sheet" aria-labelledby="med-title" hidden>
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 id="med-title"></h2>
+        <p id="med-sub" class="meta"></p>
+      </div>
+      <button type="button" id="med-close" class="close" aria-label="Close medicine details">✕</button>
+    </div>
+    <p id="med-rx" class="rx-box"></p>
+    <h3 class="list-title">Packs and maximum prices</h3>
+    <ul id="med-packs" class="packs"></ul>
+    <div id="med-where" class="where" hidden>
+      <a id="med-where-link" class="btn btn-search" target="_blank" rel="noopener">See which pharmacies have it</a>
+      <p class="note small">Opens the State Agency of Medicines register. Tap the line “… containers in … pharmacies”, then type your town or region in “Filter pharmacies” to see which ones report having it.</p>
+    </div>
+    <div id="med-alts" hidden>
+      <h3 class="list-title">Same medicine, other brands</h3>
+      <p id="med-alts-note" class="note small alts-note"></p>
+      <ul id="med-alts-list" class="alts"></ul>
+    </div>
+    <div class="links">
+      <a id="med-pil" class="btn btn-ghost" target="_blank" rel="noopener">Patient leaflet</a>
+      <a id="med-reg" class="btn btn-ghost" target="_blank" rel="noopener">Register page</a>
+    </div>
+    <p class="note"><strong>State reimbursement:</strong> the state's reimbursement list isn't part of the open data this app uses. The register page shows whether this medicine is reimbursed (marked “KZS”).</p>
+    <button type="button" id="med-map" class="btn btn-search">Find a pharmacy near you</button>
+    <p class="note small">Maximum price is the highest price a pharmacy may charge, VAT included. Availability is the national total pharmacies report to the State Agency of Medicines, not stock at one pharmacy. Source: Zāļu valsts aģentūra, CC0.</p>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="pharmacies.js"></script>
+  <script src="medicines.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Not part of the website: only needed on your computer
+scripts/
+server.js
+.claude/
