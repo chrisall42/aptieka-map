@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0     # full history, needed to merge main into dev
 
       - uses: actions/setup-node@v4
         with:
@@ -32,17 +35,7 @@ jobs:
       # Don't publish a broken download: the files must load and hold
       # a sensible number of pharmacies and medicines.
       - name: Check the new data
-        run: |
-          node -e '
-            const vm = require("node:vm"), fs = require("node:fs");
-            const window = {};
-            vm.runInNewContext(fs.readFileSync("pharmacies.js", "utf8"), { window });
-            vm.runInNewContext(fs.readFileSync("medicines.js", "utf8"), { window });
-            const p = (window.PHARMACIES || []).length, m = (window.MEDICINES || []).length;
-            const h = (window.PHARMACIES || []).filter((x) => x.hours).length;
-            console.log(p + " pharmacies (" + h + " with hours), " + m + " medicines");
-            if (p < 600 || m < 3000) { console.error("Too few: not committing."); process.exit(1); }
-          '
+        run: node scripts/check-site.mjs
 
       - name: Commit if anything changed
         run: |
@@ -55,3 +48,18 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update data $(date -u +%Y-%m-%d)"
           git push
+
+      # Bring the new data into dev too, so dev never falls behind main.
+      # If dev changed the same lines, leave it: merge main into dev by hand.
+      - name: Bring the new data into dev
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git fetch origin dev; then echo "No dev branch."; exit 0; fi
+          git checkout -B dev origin/dev
+          if git merge --no-edit main; then
+            git push origin dev
+          else
+            git merge --abort || true
+            echo "::warning::Couldn't merge main into dev automatically. Merge it by hand."
+          fi

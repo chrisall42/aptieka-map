@@ -60,7 +60,7 @@ If hours are wrong, they can be fixed at the source: each panel has a "Fix them 
 This is fine for a small site. Overpass is a free, shared service. If the site gets a lot of visitors, turn the live check off (delete the `checkHours(...)` lines at the bottom of `app.js`) and rebuild the data every day instead, for example with a scheduled GitHub Actions job that runs `node scripts/build-data.mjs`.
 
 ## Updating the data
-**Automatically:** a GitHub Actions workflow (`.github/workflows/update-data.yml`) runs the build script every day at 05:00 UTC. It checks the result (enough pharmacies and medicines, files that load), and commits the new `pharmacies.js`, `medicines.js` and `scripts/osm-pharmacies.json` only if something changed. Vercel then deploys the new version by itself. To run it straight away, open the repository's **Actions** tab, pick *Update data* and click **Run workflow**. If a run fails (for example ZVA's site is down), nothing is committed and the site keeps the previous data. GitHub emails you about failed runs.
+**Automatically:** a GitHub Actions workflow (`.github/workflows/update-data.yml`) runs the build script every day at 05:00 UTC. It checks the result with `scripts/check-site.mjs` (enough pharmacies and medicines, files that load), and commits the new `pharmacies.js`, `medicines.js` and `scripts/osm-pharmacies.json` only if something changed. Vercel then deploys the new version by itself. To run it straight away, open the repository's **Actions** tab, pick *Update data* and click **Run workflow**. If a run fails (for example ZVA's site is down), nothing is committed and the site keeps the previous data. GitHub emails you about failed runs.
 
 After the workflow has committed, run `git pull` before you change files on your computer, so you work on the newest data.
 
@@ -72,12 +72,27 @@ node scripts/build-data.mjs
 
 This downloads the three ZVA files and the OpenStreetMap pharmacies, then rewrites `pharmacies.js` and `medicines.js`. It needs Node.js 18 or newer. It usually takes a few seconds, or up to a few minutes when the OpenStreetMap servers are busy.
 
+## Branches: dev and main
+- **`main` is the live site.** Every commit on `main` goes to https://aptieka-map.vercel.app. Only checked work goes here.
+- **`dev` is for building and trying things.** Every push to `dev` gets a Vercel preview with a fixed address (shown in the Vercel dashboard under *Deployments*, and on GitHub next to each commit), and runs the **Checks** workflow.
+
+How a change goes live:
+1. Work on `dev` (`git switch dev`), commit and push.
+2. Try it on the `dev` preview address, on your phone too.
+3. On GitHub, open a pull request from `dev` into `main`. The Checks run again on it.
+4. When the checks are green and the preview looks right, merge it. Vercel then puts it live.
+
+The **Checks** workflow runs `node scripts/check-site.mjs`, which you can also run on your computer. It checks that the data files load and are complete (with the licence notices), that every file `index.html` loads exists, that every element `app.js` looks for is in `index.html`, and that the JavaScript has no syntax errors. It can't click through the site, so still try the preview before merging.
+
+The daily data update writes to `main` directly, because it runs the same checks before committing. It then merges `main` into `dev`, so `dev` always has the newest data. If that merge ever clashes with your work on `dev`, the run shows a warning and you merge `main` into `dev` yourself.
+
 ## Files
 - `index.html`, `style.css`, `app.js`: the website
 - `pharmacies.js`, `medicines.js`: the generated data (don't edit by hand)
 - `scripts/build-data.mjs`: builds the data files from ZVA and OpenStreetMap open data
 - `scripts/osm-pharmacies.json`: saved OpenStreetMap download, used when the servers are busy
 - `.github/workflows/update-data.yml`: rebuilds the data every day on GitHub
+- `.github/workflows/checks.yml` and `scripts/check-site.mjs`: the checks that run on `dev` and on pull requests into `main`
 - `vercel.json`, `.vercelignore`: tell Vercel to serve the files as a plain website and which files to leave out
 - `server.js`: a tiny local web server for trying it on your computer (it only serves this folder)
 
