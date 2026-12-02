@@ -121,4 +121,6 @@ The site is just static files, so any free static host works (upload everything 
 
 OpenStreetMap's tiles are fine for small, low-traffic sites. If the site gets busy, switch to a tile provider with a free tier (for example MapTiler or Stadia Maps). You only need to change the `L.tileLayer(...)` line in `app.js`.
 
+**Visitor statistics:** the live site uses Vercel Web Analytics (switched on in the Vercel project under *Analytics*). It counts page views and visitors without cookies and without storing IP addresses, so no cookie banner is needed. It doesn't see what people search for, which medicines they open, or their favourites. These stay in the browser. The script only loads on the Vercel site, not on `localhost`. To turn it off, delete the "Vercel Web Analytics" script block at the bottom of `index.html`.
+
 The site shows health information, so keep the notes in it: the maximum price isn't the actual shelf price, and availability is a national figure, not stock at one pharmacy.
