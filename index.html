@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1F4D3F">
   <title>Aptieka map – pharmacies and medicines in Latvia</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Aptieka map">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,6 +21,7 @@
 <body>
   <header class="topbar">
     <form class="search" role="search" onsubmit="return false">
+      <img class="search-logo" src="icons/logo-96.png" alt="" width="34" height="34">
       <label for="q" class="visually-hidden">Search a medicine, town or street</label>
       <input id="q" type="search" autocomplete="off" enterkeyhint="search"
              placeholder="Search a medicine, town or street"
