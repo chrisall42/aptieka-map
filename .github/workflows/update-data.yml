@@ -1,0 +1,57 @@
+# Rebuilds pharmacies.js and medicines.js from the ZVA open data (CC0) and
+# OpenStreetMap opening hours (ODbL) every day, and commits them if anything
+# changed. Vercel then deploys the new version by itself.
+name: Update data
+
+on:
+  schedule:
+    - cron: "0 5 * * *"   # every day at 05:00 UTC (07:00 or 08:00 in Rīga)
+  workflow_dispatch:       # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write          # to commit the new data files
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the data files
+        run: node scripts/build-data.mjs
+
+      # Don't publish a broken download: the files must load and hold
+      # a sensible number of pharmacies and medicines.
+      - name: Check the new data
+        run: |
+          node -e '
+            const vm = require("node:vm"), fs = require("node:fs");
+            const window = {};
+            vm.runInNewContext(fs.readFileSync("pharmacies.js", "utf8"), { window });
+            vm.runInNewContext(fs.readFileSync("medicines.js", "utf8"), { window });
+            const p = (window.PHARMACIES || []).length, m = (window.MEDICINES || []).length;
+            const h = (window.PHARMACIES || []).filter((x) => x.hours).length;
+            console.log(p + " pharmacies (" + h + " with hours), " + m + " medicines");
+            if (p < 600 || m < 3000) { console.error("Too few: not committing."); process.exit(1); }
+          '
+
+      - name: Commit if anything changed
+        run: |
+          git add pharmacies.js medicines.js scripts/osm-pharmacies.json
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update data $(date -u +%Y-%m-%d)"
+          git push

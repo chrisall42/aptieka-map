@@ -60,7 +60,11 @@ If hours are wrong, they can be fixed at the source: each panel has a "Fix them 
 This is fine for a small site. Overpass is a free, shared service. If the site gets a lot of visitors, turn the live check off (delete the `checkHours(...)` lines at the bottom of `app.js`) and rebuild the data every day instead, for example with a scheduled GitHub Actions job that runs `node scripts/build-data.mjs`.
 
 ## Updating the data
-The data is a snapshot. To refresh it (ZVA updates its files daily), run:
+**Automatically:** a GitHub Actions workflow (`.github/workflows/update-data.yml`) runs the build script every day at 05:00 UTC. It checks the result (enough pharmacies and medicines, files that load), and commits the new `pharmacies.js`, `medicines.js` and `scripts/osm-pharmacies.json` only if something changed. Vercel then deploys the new version by itself. To run it straight away, open the repository's **Actions** tab, pick *Update data* and click **Run workflow**. If a run fails (for example ZVA's site is down), nothing is committed and the site keeps the previous data. GitHub emails you about failed runs.
+
+After the workflow has committed, run `git pull` before you change files on your computer, so you work on the newest data.
+
+**By hand:** the data is a snapshot. To refresh it yourself (ZVA updates its files daily), run:
 
 ```powershell
 node scripts/build-data.mjs
@@ -73,6 +77,8 @@ This downloads the three ZVA files and the OpenStreetMap pharmacies, then rewrit
 - `pharmacies.js`, `medicines.js`: the generated data (don't edit by hand)
 - `scripts/build-data.mjs`: builds the data files from ZVA and OpenStreetMap open data
 - `scripts/osm-pharmacies.json`: saved OpenStreetMap download, used when the servers are busy
+- `.github/workflows/update-data.yml`: rebuilds the data every day on GitHub
+- `vercel.json`, `.vercelignore`: tell Vercel to serve the files as a plain website and which files to leave out
 - `server.js`: a tiny local web server for trying it on your computer (it only serves this folder)
 
 ## Run it on your computer
